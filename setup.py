@@ -294,6 +294,23 @@ else:
     CC_FLAGS += ["-O3"]
     NVCC_FLAGS += ["-O3", "-Xcompiler=-fno-gnu-unique"]
 
+# Apply local header patches
+CC_FLAGS += [
+    "-nostdinc++",
+    f"-I{HERE}/local_headers/c++/11",
+    "-I/usr/include/c++/11",
+    "-I/usr/include/x86_64-linux-gnu/c++/11", 
+    "-I/usr/include/c++/11/backward"
+]
+
+NVCC_FLAGS += [
+    "-Xcompiler=-nostdinc++",
+    f"-Xcompiler=-I{HERE}/local_headers/c++/11",
+    "-Xcompiler=-I/usr/include/c++/11",
+    "-Xcompiler=-I/usr/include/x86_64-linux-gnu/c++/11",
+    "-Xcompiler=-I/usr/include/c++/11/backward"
+]
+
 if "MAX_JOBS" not in os.environ and os.cpu_count() > MAX_COMPILATION_THREADS:
     # Clip the num compilation thread to 8
     os.environ["MAX_JOBS"] = str(MAX_COMPILATION_THREADS)
@@ -311,6 +328,7 @@ ext_modules = [
     Extension(
         name="MinkowskiEngineBackend._C",
         sources=[*[str(SRC_PATH / src_file) for src_file in SRC_FILES], *BIND_FILES],
+        define_macros=[('NVTX_DISABLE', None)],
         extra_compile_args={"cxx": CC_FLAGS, "nvcc": NVCC_FLAGS},
         libraries=libraries,
     ),
