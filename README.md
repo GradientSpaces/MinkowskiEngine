@@ -6,8 +6,9 @@
 
 # Minkowski Engine
 
-## Gradient Spaces Modified Setup 
-1. Modify c++ shared pointer definition in definition in `/usr/include/c++/11/bits/shared_ptr_base.h`
+## Minkowksi CUDA12  Modified Setup 
+1. Modify c++ shared pointer definition in definition in `/usr/include/c++/11/bits/shared_ptr_base.h` If you do not have system level access go to **Cluster Setup**
+
 Replace both instances of:
 ```
 auto __raw = __to_address(__r.get())
@@ -15,6 +16,10 @@ auto __raw = __to_address(__r.get())
 With:
 ```
 auto __raw = std::__to_address(__r.get())
+```
+Single Line (change filepath to correct version if needed) 
+```
+perl -i -pe 's/auto __raw = __to_address\(__r\.get\(\)\)/auto __raw = std::__to_address(__r.get())/g' /usr/include/c++/11/bits/shared_ptr_base.h
 ```
 
 2. Python Environment 
@@ -46,6 +51,59 @@ Confirm successful installation and cuda is available
 python -c "import torch; import torch_scatter; import MinkowskiEngine; print(torch.__version__); print(
 torch.version.cuda)"
 ```
+
+
+## Cluster Setup: allows for Minkowksi Engine CUDA 12 installation without system access for C++ headers
+Includes gcc 11 header files adapted with the required patch
+
+1. python environment 
+```
+conda create -n Mink12 python=3.10
+conda activate Mink12
+
+conda install ninja -c conda-forge
+
+# install torch
+pip3 install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+pip install torch-scatter -f https://data.pyg.org/whl/torch-2.6.0+cu126.html
+
+git clone -b cluster_install git@github.com:GradientSpaces/MinkowskiEngine.git
+cd MinkowskiEngine
+
+# Go to Step 2 if needed to adapt gcc version 
+python setup.py install --force_cuda --blas=openblas 
+
+```
+
+2. Re Patch Local Header Files (if needed)
+```
+# define version
+export VERSION=11
+
+# copy headers
+rm -rf local_headers
+mkdir -p local_headers/c++
+cp -r /usr/include/c++/${VERSION} local_headers/c++/
+
+# Apply the patch to the specific version
+perl -i -pe 's/auto __raw = __to_address\(__r\.get\(\)\)/auto __raw = std::__to_address(__r.get())/g' \
+    local_headers/c++/${VERSION}/bits/shared_ptr_base.h
+
+# Test header overwrite with version-specific paths
+echo '#include <memory>' | g++-${VERSION} -E -x c++ - \
+    -nostdinc++ \
+    -I$(pwd)/local_headers/c++/${VERSION} \
+    -I/usr/include/c++/${VERSION} \
+    -I/usr/include/x86_64-linux-gnu/c++/${VERSION} \
+    -I/usr/include/c++/${VERSION}/backward \
+    | head -20 | grep -E "(memory|local_headers)"
+
+
+# Adapt Setup.py for the correct version
+perl -i -pe 's|c\+\+/11|c++/$ENV{VERSION}|g' setup.py
+```
+
+Finish Step 1. with  `python setup.py install --force_cuda --blas=openblas `
 
 
 ### Additional Resources for Problem Solving
